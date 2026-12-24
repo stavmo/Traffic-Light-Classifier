@@ -2,10 +2,12 @@
 
 Given a photo of a traffic light, is it red, yellow or green?
 
-This project answers that without a neural network. OpenCV finds the bright colored areas, I turn
+The main approach here doesn't use a neural network. OpenCV finds the bright colored areas, I turn
 each image into 26 numbers, and a small scikit-learn model does the rest. On the test set it gets
 296 out of 297 images right. There's also a simple detector that looks for traffic lights in a full
 street photo and draws boxes around them.
+
+I also trained a small PyTorch CNN on the raw pixels, to see if a neural network does any better.
 
 ## Getting started
 
@@ -13,9 +15,10 @@ street photo and draws boxes around them.
 pip install -r requirements.txt
 python download_data.py    # downloads the images into data/
 python train.py            # trains the models and saves the best one
+python train_cnn.py        # optional: trains the CNN and compares it with the saved model
 ```
 
-Training takes about a minute. Add `--update-readme` if you want it to rewrite the results tables below.
+`train.py` takes about a minute and `train_cnn.py` a few minutes on a CPU. Add `--update-readme` to `train.py` if you want it to rewrite the results tables below.
 
 Then you can try it on your own images:
 
@@ -33,6 +36,7 @@ download the dataset first.
 traffic-light-classifier/
 ├── download_data.py        # gets the dataset
 ├── train.py                # trains, compares and evaluates the models
+├── train_cnn.py            # small PyTorch CNN, compared with the model from train.py
 ├── predict.py              # runs the trained model on an image
 ├── requirements.txt
 ├── tlc/
@@ -67,6 +71,13 @@ the training set. The test set is only used for the final scores.
 
 To check that the learning is worth it, I compare both to a baseline with no training at all: count
 the bright pixels of each color, and the biggest count wins.
+
+### The CNN
+
+Three convolution blocks (16, 32 and 64 filters) and one linear layer, about 30,000 parameters. It
+gets the same 32x64 images, but in color and with no hand-made features. The loss is weighted by
+class because of the rare yellow images, and I augment with horizontal flips and brightness changes.
+There are no vertical flips, since those would put the red light where the green one should be.
 
 ### Finding lights in a full photo
 
@@ -108,6 +119,19 @@ road.
 
 The position features do almost all the work, and adding color on top doesn't really help. They
 aren't completely colorblind though, since the blob heights come from the color masks.
+
+### SVM vs. CNN
+
+| Model | 5-fold CV macro F1 | Test mistakes (out of 297) | Red predicted as green |
+|---|---|---|---|
+| SVM, 26 features | 0.998 ± 0.002 | 1 | 0 |
+| CNN, 5 random seeds | 0.999 ± 0.001 | 1-2 | 0-1 (happened in 4 of 5 seeds) |
+
+It's basically a tie. The CNN learned from raw pixels what I had to design by hand, but on a dataset
+this small and easy it had no room to do better. Its red-to-green mistakes were on dim or washed-out
+red lights. I kept the SVM as the main model because it does just as well, trains much faster, and
+didn't make that mistake on the test set. With one or two mistakes per model, though, the difference
+is too small to say that it's really safer.
 
 ## Dataset
 

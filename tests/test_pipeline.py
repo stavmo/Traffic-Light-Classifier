@@ -3,6 +3,7 @@ import zipfile
 
 import numpy as np
 import pytest
+import torch
 from sklearn.svm import SVC
 
 from download_data import extract_images
@@ -11,6 +12,7 @@ from tlc.color import classify_by_threshold, color_masks, find_blobs
 from tlc.data import CLASSES, preprocess
 from tlc.detect import detect
 from tlc.features import extract, extract_all
+from train_cnn import fit, predict, to_tensor
 
 
 @pytest.fixture(scope="module")
@@ -74,3 +76,12 @@ def test_extract_images(tmp_path):
     assert extract_images(zipfile.ZipFile(buf), tmp_path) == 2
     assert (tmp_path / "training/red/a.jpg").exists()
     assert (tmp_path / "test/green/b.jpg").exists()
+
+
+def test_cnn_learns_synthetic_lights():
+    rng = np.random.default_rng(4)
+    y = np.repeat([0, 1, 2], 30)
+    X = to_tensor([make_light(CLASSES[i], rng) for i in y])
+    assert X.shape == (90, 3, 64, 32)
+    model = fit(X, torch.from_numpy(y), epochs=10, seed=0)
+    assert (predict(model, X) == y).mean() > 0.95
